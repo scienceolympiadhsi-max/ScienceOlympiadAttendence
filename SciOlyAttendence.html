@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Science Olympiad HSI-SL Attendance</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+        #roster {
+            list-style-type: none;
+            padding: 0;
+            max-width: 450px;
+        }
+        #roster li {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px solid #eee;
+        }
+        button {
+            padding: 8px 14px;
+            margin-right: 8px;
+            cursor: pointer;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            max-width: 750px;
+            margin-top: 15px;
+        }
+        th, td {
+            border: 1px solid #ccc;
+            padding: 8px 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #f4f4f4;
+        }
+        .absent-row {
+            background-color: #ffe6e6;
+        }
+    </style>
+</head>
+<body>
+    <h1>Science Olympiad HSI-SL Attendance</h1>
+
+    <label>
+        <strong>Date:</strong> <input type="date" id="attendance-date">
+    </label>
+
+    <!-- The roster will be generated automatically here -->
+    <ul id="roster"></ul>
+
+    <button id="save-btn">Save & Print Status</button>
+    <button id="reset-btn">Clear All History</button>
+
+    <div id="output"></div>
+
+    <script>
+        // Complete roster sorted alphabetically by last name
+        const rosterNames = [
+            "Simra Alam",
+            "Ali Aqqua",
+            "Chigozirim Ariole",
+            "Michael Arreola",
+            "Esra Avci",
+            "Abiola Babalola",
+            "Dante Carreno Perez",
+            "Alae Farah Chekaba",
+            "Ajani Clarke",
+            "Ahmet Eker",
+            "Akif Eker",
+            "Paris Eloka-Anidi",
+            "Yusuf Genc",
+            "Chelsea Ho",
+            "Linh Ho",
+            "Inaaya Jiwani",
+            "Farah Kaddour-Djebbar",
+            "Betul Kaya",
+            "Isreal Kayode",
+            "Azra Keskin",
+            "Aaron Lam",
+            "Mehtab Mohammad",
+            "Jackson Nguyen",
+            "Johnson Nguyen",
+            "Chikosi Nnabuife",
+            "Olivia Onyia",
+            "Ananya Pal",
+            "Diego Perez",
+            "Kaden Rahwan",
+            "Musa Rashid",
+            "Azra Sahin",
+            "Sarah Saif",
+            "Hrian Shah",
+            "Gyansai Sigireddi",
+            "Brandon Kier Sustento",
+            "Ayden Ta",
+            "Msgana Tekle",
+            "Kinza Thobani",
+            "Sahar Thobani",
+            "Jacob Trinh"
+        ];
+
+        const rosterList = document.getElementById('roster');
+        const dateInput = document.getElementById('attendance-date');
+        const output = document.getElementById('output');
+
+        // Build the HTML list items automatically from the array
+        rosterNames.forEach(name => {
+            const li = document.createElement('li');
+            li.className = 'student';
+            li.innerHTML = `
+                <span class="student-name">${name}</span>
+                <select>
+                    <option value="Present">---</option>
+                    <option value="Unexcused">Unexcused Absence</option>
+                    <option value="Excused">Excused Absence</option>
+                </select>
+            `;
+            rosterList.appendChild(li);
+        });
+
+        const students = document.querySelectorAll('.student');
+
+        // Load saved history by date
+        let attendanceHistory = JSON.parse(localStorage.getItem('sciOlyAttendanceByDate')) || {};
+
+        // Default to today's local date
+        const today = new Date();
+        today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+        dateInput.value = today.toISOString().split('T')[0];
+
+        // Load dropdowns if this date already has saved data
+        function loadDateData() {
+            const selectedDate = dateInput.value;
+            const dayRecord = attendanceHistory[selectedDate] || {};
+
+            students.forEach(student => {
+                const name = student.querySelector('.student-name').textContent.trim();
+                const select = student.querySelector('select');
+                select.value = dayRecord[name] || "Present";
+            });
+        }
+
+        // Calculate unexcused, excused, and total absences across all saved dates
+        function printReport(selectedDate) {
+            let counts = {};
+            rosterNames.forEach(name => {
+                counts[name] = { unexcused: 0, excused: 0, total: 0 };
+            });
+
+            for (const date in attendanceHistory) {
+                for (const name in attendanceHistory[date]) {
+                    const status = attendanceHistory[date][name];
+                    if (!counts[name]) {
+                        counts[name] = { unexcused: 0, excused: 0, total: 0 };
+                    }
+                    if (status === "Unexcused") {
+                        counts[name].unexcused += 1;
+                        counts[name].total += 1;
+                    } else if (status === "Excused") {
+                        counts[name].excused += 1;
+                        counts[name].total += 1;
+                    }
+                }
+            }
+
+            const todayRecord = attendanceHistory[selectedDate] || {};
+            
+            let tableHTML = `
+                <h2>Attendance Report: ${selectedDate}</h2>
+                <p><strong>Total Days Logged:</strong> ${Object.keys(attendanceHistory).length}</p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Student Name</th>
+                            <th>Status (${selectedDate})</th>
+                            <th>Unexcused Absences</th>
+                            <th>Excused Absences</th>
+                            <th>Total Absences</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            rosterNames.forEach(name => {
+                const status = todayRecord[name] || "Present";
+                const isAbsent = status === "Unexcused" || status === "Excused";
+                const statusLabel = isAbsent ? `Absent (${status})` : "Present";
+                const rowClass = isAbsent ? 'class="absent-row"' : '';
+
+                tableHTML += `
+                    <tr ${rowClass}>
+                        <td>${name}</td>
+                        <td>${statusLabel}</td>
+                        <td>${counts[name].unexcused}</td>
+                        <td>${counts[name].excused}</td>
+                        <td><strong>${counts[name].total}</strong></td>
+                    </tr>
+                `;
+            });
+
+            tableHTML += `
+                    </tbody>
+                </table>
+            `;
+
+            output.innerHTML = tableHTML;
+        }
+
+        // Update dropdowns whenever you pick a different date
+        dateInput.addEventListener('change', () => {
+            loadDateData();
+            if (attendanceHistory[dateInput.value]) {
+                printReport(dateInput.value);
+            } else {
+                output.innerHTML = `<p>No attendance saved yet for <strong>${dateInput.value}</strong>.</p>`;
+            }
+        });
+
+        // Save the selected date's attendance and show updated totals
+        document.getElementById('save-btn').addEventListener('click', () => {
+            const selectedDate = dateInput.value;
+            if (!selectedDate) {
+                alert("Please pick a date first!");
+                return;
+            }
+
+            attendanceHistory[selectedDate] = {};
+            students.forEach(student => {
+                const name = student.querySelector('.student-name').textContent.trim();
+                const status = student.querySelector('select').value;
+                attendanceHistory[selectedDate][name] = status;
+            });
+
+            localStorage.setItem('sciOlyAttendanceByDate', JSON.stringify(attendanceHistory));
+            printReport(selectedDate);
+        });
+
+        // Clear all saved dates
+        document.getElementById('reset-btn').addEventListener('click', () => {
+            if (confirm("Are you sure you want to delete all saved attendance dates?")) {
+                attendanceHistory = {};
+                localStorage.removeItem('sciOlyAttendanceByDate');
+                loadDateData();
+                output.innerHTML = "<p>All attendance history cleared.</p>";
+            }
+        });
+
+        // Initialize on page load
+        loadDateData();
+        if (attendanceHistory[dateInput.value]) {
+            printReport(dateInput.value);
+        }
+    </script>
+</body>
+</html>
